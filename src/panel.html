@@ -2156,6 +2156,9 @@
   // The collection of the request last opened here; 新建请求 without a dialog
   // adds to that one when the editor holds no saved request.
   var openedCollectionId = "";
+  // The collection picked on the left, if a collection rather than a request
+  // is what the reader last chose. The document sheet follows it.
+  var selectedCollectionId = "";
   // The editor's own place — the tab on screen and the search in the rail —
   // rides the saved document so a second view (⌘D) opens where this one was.
   var activeTab = "params";
@@ -2823,7 +2826,8 @@
       codeShape = built.request ? built : { session: built };
       codeLanguage = "curl";
     } else {
-      docScope = source ? "collection:" + source.collectionId : "request";
+      docScope = selectedCollectionId
+        ? "collection:" + selectedCollectionId : "request";
     }
     sheetMode = mode;
     setWorkspaceView("sheet");
@@ -6365,15 +6369,14 @@
     var row = el("div", "tree-row tree-collection");
     row.dataset.kind = "collection";
     row.dataset.id = collection.id;
+    if (selectedCollectionId === collection.id) row.classList.add("is-active");
     row.appendChild(treeToggle(collection.id, group));
     row.appendChild(treeIcon("collection"));
     var name = el("button", "tree-name", collection.name);
     name.type = "button";
-    name.title = "拖动排序，点击收起，双击重命名";
+    name.title = "拖动排序，点击查看这个集合的文档，双击重命名";
     name.addEventListener("click", function () {
-      group.classList.toggle("is-collapsed");
-      collapsed[collection.id] = group.classList.contains("is-collapsed");
-      paintTreeAll();
+      openCollectionDocs(collection);
     });
     name.addEventListener("dblclick", function (event) {
       event.preventDefault();
@@ -6463,7 +6466,9 @@
     row.dataset.kind = "request";
     row.dataset.id = request.id;
     row.dataset.collection = collection.id;
-    if (source && source.collectionId === collection.id &&
+    // One row is marked: the collection whose document is on screen, or the
+    // request the editor holds — never both at once.
+    if (!selectedCollectionId && source && source.collectionId === collection.id &&
         source.requestId === request.id) {
       row.classList.add("is-active");
     }
@@ -7207,10 +7212,30 @@
     if (movePicked(destination)) notify("已移动到「" + destination.name + "」");
   }
 
+  // A collection row answers with its document in the right half: every
+  // request under it, folders kept as they are. The chevron still folds.
+  function openCollectionDocs(collection) {
+    // What is typed right now belongs in the document that is about to open.
+    commitAutoSave();
+    selectedCollectionId = collection.id;
+    openedCollectionId = collection.id;
+    collapsed[collection.id] = false;
+    renderCollections();
+    updateSourceHint();
+    openSheet("doc");
+  }
+
+  // Choosing a request ends a collection's document: the editor comes back,
+  // and the document sheet will ask for this request alone.
   function openSavedRequest(collection, request) {
+    // A pending edit is written back before the saved copy replaces it, so
+    // clicking the row that is already open never eats a keystroke.
+    commitAutoSave();
     current = normalizeRequest(clone(request));
     source = { collectionId: collection.id, requestId: request.id };
     openedCollectionId = collection.id;
+    selectedCollectionId = "";
+    setWorkspaceView("");
     syncForm();
     renderCollections();
     updateSourceHint();
@@ -7241,6 +7266,7 @@
         return item.id !== collection.id;
       });
       if (source && source.collectionId === collection.id) source = null;
+      if (selectedCollectionId === collection.id) selectedCollectionId = "";
       renderCollections();
       updateSourceHint();
       scheduleSave();
