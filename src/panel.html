@@ -83,10 +83,41 @@
   svg { display: block; }
 
   .app {
+    position: relative;
     display: grid;
-    grid-template-columns: 288px minmax(0, 1fr);
+    grid-template-columns: var(--rail-w, 288px) minmax(0, 1fr);
     height: 100%;
   }
+
+  /* The rail is the user's own width: one handle sits on the tone boundary
+     and only paints itself while pointed at or dragged. */
+  .rail-split {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--rail-w, 288px);
+    z-index: 30;
+    width: 9px;
+    margin-left: -4px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .rail-split::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 1px;
+    background: transparent;
+    transition: background 0.12s ease;
+  }
+  .rail-split:hover::after,
+  .rail-split.is-dragging::after,
+  .rail-split:focus-visible::after { background: var(--accent); }
+  .app.is-resizing { cursor: col-resize; user-select: none; }
+  .app.is-resizing .rail,
+  .app.is-resizing .workspace { pointer-events: none; }
 
   /* --- rail ------------------------------------------------------------ */
 
@@ -1349,6 +1380,127 @@
   .env-vars .kv-head, .env-vars .kv-row { grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) 30px; }
   .env-actions { display: flex; margin-top: 14px; }
 
+  /* --- script window --------------------------------------------------- */
+
+  /* The inline editor is the glance; this window is where a program is
+     written. It keeps the same two layers as the small editor — painted
+     tokens under a transparent textarea — and puts the sandbox's own
+     reference beside the code instead of in a README elsewhere. */
+  .script-window {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+  .script-window-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(1040px, 96vw);
+    height: min(760px, 92vh);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    overflow: hidden;
+  }
+  .script-window-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .script-window-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .script-window-head .tabs { padding: 0; }
+  .script-window-head .spacer { flex: 1; }
+  .script-window-meta { color: var(--ink-soft); font-size: 11px; }
+  .script-window-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+    padding: 12px 14px;
+  }
+  .script-window.is-help .script-window-body { grid-template-columns: minmax(0, 1fr) 280px; }
+  .script-window[hidden] { display: none; }
+  .script-window .script-editor { height: auto; min-height: 0; }
+  .script-window .script-editor pre,
+  .script-window .script-editor textarea {
+    padding: 14px 16px;
+    font: 12.5px/1.7 var(--font-mono);
+  }
+  .script-help {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-solid);
+    overflow: auto;
+    padding: 14px 16px 18px;
+  }
+  .script-help h3 {
+    margin: 14px 0 4px;
+    color: var(--ink-soft);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .script-help h3:first-child { margin-top: 0; }
+  .script-help p { margin: 0 0 6px; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
+  .script-help code { font: 11px/1.6 var(--font-mono); color: var(--code-ink); }
+  .script-help ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+  .script-help li { font: 11px/1.55 var(--font-mono); color: var(--code-ink); overflow-wrap: break-word; }
+  .script-window-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .script-window-foot .script-state { flex: 1; margin: 0; }
+
+  /* --- row menu -------------------------------------------------------- */
+
+  /* One menu at a time, on the row that was right-clicked. It is a list of
+     the actions that exist for that kind of row and nothing else. */
+  .context-menu {
+    position: fixed;
+    z-index: 70;
+    min-width: 176px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  }
+  .context-menu button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    font-size: 12.5px;
+    text-align: left;
+  }
+  .context-menu button:hover,
+  .context-menu button:focus-visible { background: var(--accent-tint); color: var(--accent); }
+  .context-menu button:focus-visible { outline: none; }
+  .context-menu button[disabled] { color: var(--ink-soft); opacity: 0.55; cursor: default; }
+  .context-menu button.danger { color: var(--danger); }
+  .context-menu button.danger:hover,
+  .context-menu button.danger:focus-visible {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--danger);
+  }
+  .context-menu button svg { flex: none; width: 14px; height: 14px; color: var(--ink-soft); }
+  .context-menu button:hover svg,
+  .context-menu button:focus-visible svg { color: currentColor; }
+  .context-menu .menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+  .context-menu .menu-hint { margin-left: auto; color: var(--ink-soft); font-size: 10.5px; }
+
   .toast {
     position: fixed;
     left: 50%;
@@ -1366,11 +1518,15 @@
   .toast.error { background: var(--danger); color: #fff; }
 
   @media (max-width: 880px) {
-    .app { grid-template-columns: 236px minmax(0, 1fr); }
+    .app {
+      --rail-w: 236px;
+      grid-template-columns: 236px minmax(0, 1fr);
+    }
     .source { display: none; }
   }
   @media (max-width: 760px) {
     .app { grid-template-columns: minmax(0, 1fr); }
+    .rail-split { display: none; }
     .rail {
       position: fixed;
       top: 0;
@@ -1488,6 +1644,9 @@
       <span id="save-state">数据只保存在本机</span>
     </div>
   </aside>
+  <div class="rail-split" id="rail-split" role="separator" aria-orientation="vertical"
+       aria-label="调整侧栏宽度" aria-valuemin="220" aria-valuemax="520" aria-valuenow="288" tabindex="0"
+       title="拖动调整侧栏宽度，双击恢复默认"></div>
   <div class="rail-scrim" id="rail-scrim" hidden></div>
 
   <main class="workspace">
@@ -1504,6 +1663,7 @@
         <span class="source" id="source" hidden></span>
         <button class="quiet" id="generate-code" type="button" title="把当前请求生成 cURL、Python、Go、Node.js 或 PHP 代码">代码</button>
         <button class="quiet" id="generate-doc" type="button" title="把当前请求或集合生成 Markdown 文档">文档</button>
+        <button class="quiet" id="duplicate-request" type="button" title="把当前已保存的请求复制一份">复制</button>
         <button class="quiet" id="new-request" type="button" title="清空编辑器，开始一条暂不保存的请求">新请求</button>
       </div>
     </header>
@@ -1566,13 +1726,16 @@
           </div>
           <span class="spacer"></span>
           <span id="script-meta">0 B / 16 KiB</span>
+          <button class="icon-button" id="script-expand" type="button" title="放大编辑（点编辑框也可以）" aria-label="放大编辑">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3v3M10 3h3v3M6 13H3v-3M10 13h3v-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
         </div>
         <div class="script-editor" id="script-editor">
           <pre class="script-hl" id="script-hl" aria-hidden="true"></pre>
           <textarea id="script-text" spellcheck="false" autocomplete="off" aria-label="脚本" placeholder="pm.environment.set(&quot;stamp&quot;, String(Date.now()));"></textarea>
         </div>
         <p class="script-state" id="script-state"></p>
-        <p class="hint">前置在发出前运行，可以改写方法、地址、参数、请求头与正文；后置在响应到达后运行，读取 pm.response 并把结果写回环境。语法在输入时检查，发送前运行；单次运行上限 3 秒。脚本没有文件、进程或网络能力。</p>
+        <p class="hint">点编辑框展开成整窗编辑器，旁边写着 JavaScript 运行环境的说明。前置在发出前运行，可以改写方法、地址、参数、请求头与正文；后置在响应到达后运行，读取 pm.response 并把结果写回环境。语法在输入时检查，发送前运行；单次运行上限 3 秒。脚本没有文件、进程或网络能力。</p>
       </div>
       <div class="pane" id="pane-messages" hidden>
         <div class="body-head">
@@ -1693,6 +1856,70 @@
 </div>
 
 <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+<div class="script-window" id="script-window" hidden>
+  <div class="script-window-panel" role="dialog" aria-modal="true" aria-labelledby="script-window-title">
+    <header class="script-window-head">
+      <h2 id="script-window-title">脚本</h2>
+      <div class="tabs code-tabs" id="script-window-phases" role="tablist" aria-label="脚本阶段">
+        <button class="tab is-active" data-script-window-phase="pre" role="tab" aria-selected="true" type="button">前置</button>
+        <button class="tab" data-script-window-phase="post" role="tab" aria-selected="false" type="button">后置</button>
+      </div>
+      <span class="script-window-meta" id="script-window-meta">0 B / 16 KiB</span>
+      <span class="spacer"></span>
+      <button class="quiet" id="script-window-help-toggle" type="button" aria-pressed="false" title="JavaScript 运行环境说明">运行环境</button>
+      <button class="icon-button" id="script-window-close" type="button" title="关闭（Esc）" aria-label="关闭">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="script-window-body">
+      <div class="script-editor" id="script-window-editor">
+        <pre class="script-hl" id="script-window-hl" aria-hidden="true"></pre>
+        <textarea id="script-window-text" spellcheck="false" autocomplete="off" aria-label="脚本源码" placeholder="pm.environment.set(&quot;stamp&quot;, String(Date.now()));"></textarea>
+      </div>
+      <aside class="script-help" id="script-window-help" hidden aria-label="JavaScript 运行环境">
+        <h3>在哪里运行</h3>
+        <p>脚本在扩展自己的进程里跑，由 goja 沙箱执行；页面只保存源码，不执行它。前置在发送前运行，后置在响应到达后运行。</p>
+        <h3>可用对象</h3>
+        <ul>
+          <li>pm.environment.get / set / unset / has</li>
+          <li>pm.variables、pm.globals：本次运行内的临时变量</li>
+          <li>pm.request.method / url / body / headers</li>
+          <li>pm.response.code / status / body / responseTime / size</li>
+          <li>pm.response.text() / json() / headers.get()</li>
+          <li>pm.test(name, fn)</li>
+          <li>console.log(...)；info / warn / error 同义</li>
+        </ul>
+        <h3>断言</h3>
+        <ul>
+          <li>pm.expect(x).to.equal(y)</li>
+          <li>pm.expect(x).to.have.property(k, v)</li>
+          <li>pm.expect(x).to.be.above / below(n)</li>
+          <li>pm.expect(x).to.be.a("string")</li>
+          <li>pm.expect(x).to.be.true / false / null / undefined</li>
+        </ul>
+        <h3>硬上限</h3>
+        <ul>
+          <li>源码 16 KiB；单次运行 3 秒</li>
+          <li>日志 100 条，每条 400 字节</li>
+          <li>断言 200 条；写入变量最多 256 个</li>
+          <li>变量名 128 字节，值 8 KiB</li>
+        </ul>
+        <h3>没有的能力</h3>
+        <p>没有 fetch、XHR、require、process、setTimeout，也没有文件、剪贴板与网络访问；要发请求就走「发送」。</p>
+        <h3>语法</h3>
+        <p>ES5.1 与 ES6 的常用部分：let / const、箭头函数、模板字符串、解构。没有模块（import / export）。</p>
+      </aside>
+    </div>
+    <footer class="script-window-foot">
+      <p class="script-state" id="script-window-state"></p>
+      <span class="spacer"></span>
+      <button class="quiet" id="script-window-done" type="button">完成</button>
+    </footer>
+  </div>
+</div>
+
+<div class="context-menu" id="tree-menu" role="menu" aria-label="请求菜单" hidden></div>
 
 <div class="overlay" id="overlay" hidden>
   <div class="dialog" id="dialog-save" role="dialog" aria-modal="true" aria-labelledby="save-title" hidden>
@@ -2100,7 +2327,8 @@
         : null,
       current: normalizeRequest(raw.current),
       tab: EDITOR_TABS.indexOf(raw.tab) >= 0 ? raw.tab : "params",
-      filter: text(raw.filter)
+      filter: text(raw.filter),
+      railWidth: Number(raw.railWidth) > 0 ? Number(raw.railWidth) : 0
     };
   }
 
@@ -2240,7 +2468,8 @@
       source: source ? { collectionId: source.collectionId, requestId: source.requestId } : null,
       current: normalizeRequest(clone(current)) || blankRequest(),
       tab: activeTab,
-      filter: railFilter
+      filter: railFilter,
+      railWidth: railWidth || 0
     };
     return snapshot;
   }
@@ -2332,6 +2561,7 @@
     if (!session) return;
     railFilter = session.filter || "";
     $("rail-filter").value = railFilter;
+    applyRailWidth(session.railWidth || 0, false);
     var collection = session.source ? findCollection(session.source.collectionId) : null;
     var saved = collection ? findRequest(collection, session.source.requestId) : null;
     if (saved) {
@@ -2669,6 +2899,78 @@
       var active = document.querySelector(".rail-tab.is-active");
       if (active && active.focus) active.focus();
     }
+  }
+
+  // --- rail width --------------------------------------------------------
+  //
+  // The rail widens by dragging the hairline between it and the workspace.
+  // The width is a session value like the open request: it rides the saved
+  // workspace, survives a detach, and is clamped to what the window can
+  // spare. Below 880px the stylesheet keeps its own 236px, so the variable
+  // only speaks on wide windows.
+
+  var RAIL_DEFAULT = 288;
+  var RAIL_MIN = 220;
+  var RAIL_MAX = 520;
+  var railWidth = 0;
+  var railDrag = null;
+
+  function railLimit(width) {
+    var spare = Math.round(window.innerWidth * 0.62);
+    var max = Math.max(RAIL_MIN, Math.min(RAIL_MAX, spare));
+    return Math.max(RAIL_MIN, Math.min(max, Math.round(width)));
+  }
+
+  function applyRailWidth(width, remember) {
+    railWidth = width > 0 ? railLimit(width) : 0;
+    var root = document.documentElement;
+    if (railWidth) root.style.setProperty("--rail-w", railWidth + "px");
+    else root.style.removeProperty("--rail-w");
+    $("rail-split").setAttribute("aria-valuenow",
+      String(railWidth || RAIL_DEFAULT));
+    if (remember) scheduleSave();
+  }
+
+  function startRailDrag(event) {
+    if (event.button !== 0) return;
+    var rail = document.querySelector(".rail");
+    if (!rail) return;
+    event.preventDefault();
+    railDrag = {
+      startX: event.clientX,
+      startWidth: Math.round(rail.getBoundingClientRect().width)
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.classList.add("is-dragging");
+    document.querySelector(".app").classList.add("is-resizing");
+  }
+
+  function moveRailDrag(event) {
+    if (!railDrag) return;
+    applyRailWidth(railDrag.startWidth + (event.clientX - railDrag.startX), false);
+  }
+
+  function endRailDrag(event) {
+    if (!railDrag) return;
+    railDrag = null;
+    var split = event.currentTarget;
+    if (split.hasPointerCapture && split.hasPointerCapture(event.pointerId)) {
+      split.releasePointerCapture(event.pointerId);
+    }
+    split.classList.remove("is-dragging");
+    document.querySelector(".app").classList.remove("is-resizing");
+    scheduleSave();
+  }
+
+  function railKey(event) {
+    var step = event.shiftKey ? 48 : 16;
+    var current = railWidth || Math.round(
+      document.querySelector(".rail").getBoundingClientRect().width);
+    if (event.key === "ArrowLeft") applyRailWidth(current - step, true);
+    else if (event.key === "ArrowRight") applyRailWidth(current + step, true);
+    else if (event.key === "Home") applyRailWidth(RAIL_DEFAULT, true);
+    else return;
+    event.preventDefault();
   }
 
   // --- documentation -----------------------------------------------------
@@ -3570,44 +3872,165 @@
     return (current.preScript ? 1 : 0) + (current.postScript ? 1 : 0);
   }
 
-  function paintScript() {
-    var cut = truncateBytes(scriptValue(), MAX_SCRIPT_BYTES);
-    var node = $("script-text");
-    if (node.value !== cut.text) node.value = cut.text;
-    $("script-hl").innerHTML = highlightCode(cut.text, "javascript");
-    $("script-meta").textContent = formatBytes(byteLength(cut.text)) + " / 16 KiB" +
+  var scriptWindowOpen = false;
+
+  function scriptMetaText(cut) {
+    return formatBytes(byteLength(cut.text)) + " / 16 KiB" +
       (cut.cut ? " · 超过上限" : "");
-    $("count-script").textContent = String(scriptCount());
+  }
+
+  function paintScriptPhaseTabs() {
     var phases = document.querySelectorAll("[data-script-phase]");
     for (var index = 0; index < phases.length; index++) {
       var active = phases[index].dataset.scriptPhase === scriptPhase;
       phases[index].classList.toggle("is-active", active);
       phases[index].setAttribute("aria-selected", active ? "true" : "false");
     }
+    var windowPhases = document.querySelectorAll("[data-script-window-phase]");
+    for (var second = 0; second < windowPhases.length; second++) {
+      var on = windowPhases[second].dataset.scriptWindowPhase === scriptPhase;
+      windowPhases[second].classList.toggle("is-active", on);
+      windowPhases[second].setAttribute("aria-selected", on ? "true" : "false");
+    }
+  }
+
+  // Both editors show the same program: the small one is the glance, the
+  // window is where it is written. Painting never moves a caret — a value is
+  // only assigned when it differs, which happens on a phase switch or a cut.
+  function paintScript() {
+    var cut = truncateBytes(scriptValue(), MAX_SCRIPT_BYTES);
+    var node = $("script-text");
+    if (node.value !== cut.text) node.value = cut.text;
+    $("script-hl").innerHTML = highlightCode(cut.text, "javascript");
+    if (scriptWindowOpen) {
+      var big = $("script-window-text");
+      if (big.value !== cut.text) big.value = cut.text;
+      $("script-window-hl").innerHTML = highlightCode(cut.text, "javascript");
+      $("script-window-meta").textContent = scriptMetaText(cut);
+      $("script-window-title").textContent = "脚本 · " + scriptLabel(scriptPhase);
+    }
+    $("script-meta").textContent = scriptMetaText(cut);
+    $("count-script").textContent = String(scriptCount());
+    paintScriptPhaseTabs();
   }
 
   function paintScriptState(message, bad) {
-    var node = $("script-state");
-    node.textContent = message;
-    node.classList.toggle("is-bad", !!bad);
+    var nodes = ["script-state", "script-window-state"];
+    for (var index = 0; index < nodes.length; index++) {
+      var node = $(nodes[index]);
+      node.textContent = message;
+      node.classList.toggle("is-bad", !!bad);
+    }
   }
 
   function syncScriptScroll() {
     $("script-hl").scrollTop = $("script-text").scrollTop;
     $("script-hl").scrollLeft = $("script-text").scrollLeft;
+    if (scriptWindowOpen) {
+      $("script-window-hl").scrollTop = $("script-window-text").scrollTop;
+      $("script-window-hl").scrollLeft = $("script-window-text").scrollLeft;
+    }
   }
 
-  function onScriptInput() {
-    var cut = truncateBytes($("script-text").value, MAX_SCRIPT_BYTES);
-    if (cut.cut) $("script-text").value = cut.text;
+  // origin names the editor that took the keystroke: "script" or
+  // "script-window". The other one follows without being focused.
+  function onScriptInput(origin) {
+    var prefix = origin === "script-window" ? "script-window" : "script";
+    var cut = truncateBytes($(prefix + "-text").value, MAX_SCRIPT_BYTES);
+    if (cut.cut) $(prefix + "-text").value = cut.text;
     current[scriptField(scriptPhase)] = cut.text;
-    $("script-hl").innerHTML = highlightCode(cut.text, "javascript");
-    $("script-meta").textContent = formatBytes(byteLength(cut.text)) + " / 16 KiB" +
-      (cut.cut ? " · 超过上限" : "");
+    $(prefix + "-hl").innerHTML = highlightCode(cut.text, "javascript");
+    var mirror = prefix === "script" ? "script-window" : "script";
+    if (prefix === "script-window" || scriptWindowOpen) {
+      if ($(mirror + "-text").value !== cut.text) {
+        $(mirror + "-text").value = cut.text;
+      }
+      $(mirror + "-hl").innerHTML = highlightCode(cut.text, "javascript");
+      $("script-window-meta").textContent = scriptMetaText(cut);
+    }
+    $("script-meta").textContent = scriptMetaText(cut);
     $("count-script").textContent = String(scriptCount());
     syncScriptScroll();
     updateSourceHint();
     scheduleScriptCheck();
+  }
+
+  // --- the script window -------------------------------------------------
+
+  function openScriptWindow() {
+    if (!scriptWindowOpen) {
+      scriptWindowOpen = true;
+      $("script-window").hidden = false;
+      $("script-window-state").textContent = $("script-state").textContent;
+      $("script-window-state").classList.toggle("is-bad",
+        $("script-state").classList.contains("is-bad"));
+      paintScript();
+    }
+    var text = $("script-window-text");
+    text.focus();
+    if (text.setSelectionRange) {
+      text.setSelectionRange(text.value.length, text.value.length);
+    }
+  }
+
+  function closeScriptWindow(restoreFocus) {
+    if (!scriptWindowOpen) return;
+    scriptWindowOpen = false;
+    $("script-window").hidden = true;
+    if (restoreFocus) $("script-text").focus();
+  }
+
+  function setScriptHelp(open) {
+    $("script-window-help").hidden = !open;
+    $("script-window").classList.toggle("is-help", !!open);
+    $("script-window-help-toggle").setAttribute("aria-pressed",
+      open ? "true" : "false");
+  }
+
+  // Tab belongs to the program, not the focus order: two spaces land at the
+  // caret, Shift+Tab takes them back. On every other control Tab keeps
+  // moving, but stays inside the window.
+  function scriptWindowKey(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeScriptWindow(true);
+      return;
+    }
+    if (event.key !== "Tab") return;
+    if (event.target === $("script-window-text")) {
+      event.preventDefault();
+      var text = event.target;
+      var start = text.selectionStart;
+      var end = text.selectionEnd;
+      var value = text.value;
+      if (!event.shiftKey) {
+        text.value = value.slice(0, start) + "  " + value.slice(end);
+        text.setSelectionRange(start + 2, start + 2);
+      } else {
+        var lineStart = value.lastIndexOf("\n", start - 1) + 1;
+        var remove = 0;
+        while (remove < 2 && value.charAt(lineStart + remove) === " ") remove++;
+        if (remove) {
+          text.value = value.slice(0, lineStart) + value.slice(lineStart + remove);
+          text.setSelectionRange(Math.max(lineStart, start - remove),
+            Math.max(lineStart, end - remove));
+        }
+      }
+      onScriptInput("script-window");
+      return;
+    }
+    var items = document.querySelectorAll(".script-window-panel button:not([disabled])");
+    if (!items.length) return;
+    var first = items[0];
+    var last = items[items.length - 1];
+    if (event.shiftKey && event.target === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && event.target === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   // The runtime compiles the script, so the line under the editor shows the
@@ -5742,6 +6165,9 @@
   // --- collections -------------------------------------------------------
 
   function renderCollections() {
+    // A menu is anchored to the row it was opened on; a redraw replaces that
+    // row, so the menu closes with it rather than pointing at nothing.
+    hideTreeMenu(false);
     var box = $("collections");
     box.textContent = "";
     var query = railFilter.trim().toLowerCase();
@@ -5814,10 +6240,12 @@
           (folderHit || matchesRequest(request, childQuery));
       });
       if (requests.length) matches = true;
+      // A folder shows itself even while it is empty; only a search hides it,
+      // and then only when nothing inside it matches.
       return {
         folder: folder,
         requests: requests,
-        visible: folderHit || requests.length > 0
+        visible: childQuery === "" || folderHit || requests.length > 0
       };
     });
     var known = collection.folders.map(function (folder) { return folder.id; });
@@ -6077,6 +6505,234 @@
     var node = el("span", "tree-icon");
     node.innerHTML = icon(name);
     return node;
+  }
+
+  // --- row menu ----------------------------------------------------------
+  //
+  // A right-click on a tree row offers what that row is: a request opens,
+  // copies, renames and deletes; a folder or collection adds a request and
+  // manages itself. One menu exists at a time; it closes on Escape, on a
+  // press anywhere else, on scroll, on resize, and before any action runs.
+
+  var menuAnchor = null;
+
+  function hideTreeMenu(restoreFocus) {
+    var menu = $("tree-menu");
+    if (menu.hidden) return;
+    menu.hidden = true;
+    menu.textContent = "";
+    document.removeEventListener("pointerdown", treeMenuOutside, true);
+    document.removeEventListener("keydown", treeMenuKey, true);
+    document.removeEventListener("scroll", treeMenuDismiss, true);
+    window.removeEventListener("resize", treeMenuDismiss);
+    var anchor = menuAnchor;
+    menuAnchor = null;
+    if (restoreFocus && anchor && document.contains(anchor)) anchor.focus();
+  }
+
+  function treeMenuDismiss() {
+    hideTreeMenu(false);
+  }
+
+  function treeMenuOutside(event) {
+    if ($("tree-menu").contains(event.target)) return;
+    hideTreeMenu(false);
+  }
+
+  function treeMenuKey(event) {
+    var menu = $("tree-menu");
+    var items = Array.prototype.slice.call(menu.querySelectorAll("button"));
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      hideTreeMenu(true);
+      return;
+    }
+    if (!items.length) return;
+    var at = items.indexOf(document.activeElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(at + 1) % items.length].focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(at - 1 + items.length) % items.length].focus();
+    } else if (event.key === "Tab") {
+      hideTreeMenu(false);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1].focus();
+    }
+  }
+
+  function menuButton(label, iconName, handler, danger) {
+    var button = el("button", danger ? "danger" : "");
+    button.type = "button";
+    button.setAttribute("role", "menuitem");
+    button.innerHTML = icon(iconName) + "<span></span>";
+    button.lastChild.textContent = label;
+    button.addEventListener("click", function () {
+      hideTreeMenu(false);
+      handler();
+    });
+    return button;
+  }
+
+  function menuSeparator() {
+    return el("div", "menu-sep");
+  }
+
+  // Builds the items for one row and opens the menu at the pointer. The menu
+  // is positioned after it has a size, so it never hangs off the window.
+  function openTreeMenu(event, row) {
+    var kind = row.dataset.kind;
+    var collection = kind === "collection"
+      ? findCollection(row.dataset.id)
+      : findCollection(row.dataset.collection || "");
+    if (!collection) return;
+    var request = kind === "request"
+      ? findRequest(collection, row.dataset.id) : null;
+    var folder = kind === "folder"
+      ? collection.folders.filter(function (item) {
+        return item.id === row.dataset.id;
+      })[0] : null;
+    if (kind === "request" && !request) return;
+    if (kind === "folder" && !folder) return;
+
+    hideTreeMenu(false);
+    var menu = $("tree-menu");
+    if (kind === "request") {
+      menu.appendChild(menuButton("打开", "arrow", function () {
+        openSavedRequest(collection, request);
+      }));
+      menu.appendChild(menuButton("复制请求", "copy", function () {
+        duplicateRequest(collection, request);
+      }));
+      menu.appendChild(menuSeparator());
+      menu.appendChild(menuButton("重命名", "pencil", function () {
+        renameRequest(collection, request);
+      }));
+      menu.appendChild(menuButton("删除", "trash", function () {
+        deleteRequest(collection, request);
+      }, true));
+    } else if (kind === "folder") {
+      menu.appendChild(menuButton("在这里新建请求", "plus", function () {
+        addRequestToFolder(collection, folder);
+      }));
+      menu.appendChild(menuSeparator());
+      menu.appendChild(menuButton("重命名文件夹", "pencil", function () {
+        renameFolder(collection, folder);
+      }));
+      menu.appendChild(menuButton("删除文件夹", "trash", function () {
+        deleteFolder(collection, folder);
+      }, true));
+    } else {
+      menu.appendChild(menuButton("新建请求", "plus", function () {
+        addRequest(collection);
+      }));
+      menu.appendChild(menuButton("新建文件夹", "folder-plus", function () {
+        addFolder(collection);
+      }));
+      menu.appendChild(menuSeparator());
+      menu.appendChild(menuButton("重命名集合", "pencil", function () {
+        renameCollection(collection);
+      }));
+      menu.appendChild(menuButton("删除集合", "trash", function () {
+        deleteCollection(collection);
+      }, true));
+    }
+
+    menuAnchor = row.querySelector(".tree-name");
+    menu.hidden = false;
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    var size = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8,
+      Math.min(event.clientX, window.innerWidth - size.width - 8)) + "px";
+    menu.style.top = Math.max(8,
+      Math.min(event.clientY, window.innerHeight - size.height - 8)) + "px";
+    document.addEventListener("pointerdown", treeMenuOutside, true);
+    document.addEventListener("keydown", treeMenuKey, true);
+    document.addEventListener("scroll", treeMenuDismiss, true);
+    window.addEventListener("resize", treeMenuDismiss);
+    var first = menu.querySelector("button");
+    if (first) first.focus();
+  }
+
+  function copyRequestName(collection, base) {
+    var names = {};
+    collection.requests.forEach(function (item) {
+      names[item.name] = true;
+    });
+    var stem = base || "未命名请求";
+    var name = stem + " 副本";
+    var count = 2;
+    while (names[name] && count < 100) {
+      name = stem + " 副本 " + count;
+      count++;
+    }
+    return name.slice(0, 80);
+  }
+
+  // A copy is a sibling of the original: same folder, same program, same
+  // examples, a new ID, inserted right after it and opened.
+  function duplicateRequest(collection, request) {
+    var copy = normalizeRequest(clone(request));
+    copy.id = uid();
+    copy.name = copyRequestName(collection, request.name);
+    copy.examples = copy.examples.map(function (example) {
+      example.id = uid();
+      return example;
+    });
+    var at = collection.requests.indexOf(request);
+    collection.requests.splice(at < 0 ? collection.requests.length : at + 1, 0, copy);
+    delete collapsed[collection.id];
+    if (copy.folderId) delete collapsed[copy.folderId];
+    openSavedRequest(collection, copy);
+    scheduleSave();
+    notify("已复制为「" + copy.name + "」");
+    var row = document.querySelector(
+      '#collections .tree-row[data-id="' + copy.id + '"]');
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+    return copy;
+  }
+
+  // The toolbar action copies the open request, so pending edits are written
+  // back first: the copy is of what the editor shows, not of an older row.
+  function duplicateCurrentRequest() {
+    if (!source) {
+      notify("先「保存」这条请求，再复制", "error");
+      return;
+    }
+    commitAutoSave();
+    var collection = findCollection(source.collectionId);
+    var request = collection ? findRequest(collection, source.requestId) : null;
+    if (!collection || !request) {
+      notify("这条请求已经不在集合里", "error");
+      return;
+    }
+    duplicateRequest(collection, request);
+  }
+
+  function addRequestToFolder(collection, folder) {
+    var request = normalizeRequest({
+      id: uid(),
+      name: "未命名请求",
+      method: "GET",
+      folderId: folder.id
+    });
+    collection.requests.push(request);
+    delete collapsed[collection.id];
+    delete collapsed[folder.id];
+    openSavedRequest(collection, request);
+    scheduleSave();
+    var row = document.querySelector(
+      '#collections .tree-row[data-id="' + request.id + '"]');
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
+    $("url").focus();
+    return request;
   }
 
   // --- dragging tree rows ------------------------------------------------
@@ -7773,6 +8429,10 @@
         return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 3.2l2.2 2.2-7.1 7.1-3 .8.8-3 7.1-7.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
       case "chevron":
         return '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.8L6.2 5L3 8.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      case "arrow":
+        return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8h9M8.6 4.6L12 8l-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      case "copy":
+        return '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.6" y="2.6" width="7.8" height="8.2" rx="1.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 12.6v.8c0 .5-.4.9-.9.9H3.6c-.5 0-.9-.4-.9-.9V6.5c0-.5.4-.9.9-.9h.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
       case "collection":
         return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.9 3.1h6.5a1.4 1.4 0 011.4 1.4v6.9" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/><rect x="2.2" y="5.5" width="9.4" height="7.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
       case "folder":
@@ -8070,7 +8730,9 @@
         switchScriptPhase(this.dataset.scriptPhase);
       });
     }
-    $("script-text").addEventListener("input", onScriptInput);
+    $("script-text").addEventListener("input", function () {
+      onScriptInput("script");
+    });
     $("script-text").addEventListener("scroll", syncScriptScroll);
     // Tab indents by two spaces instead of leaving the editor, the one key a
     // script writer presses without thinking.
@@ -8081,7 +8743,59 @@
       var start = node.selectionStart;
       node.value = node.value.slice(0, start) + "  " + node.value.slice(node.selectionEnd);
       node.selectionStart = node.selectionEnd = start + 2;
-      onScriptInput();
+      onScriptInput("script");
+    });
+    $("script-editor").addEventListener("click", function () {
+      openScriptWindow();
+    });
+    $("script-expand").addEventListener("click", function (event) {
+      event.stopPropagation();
+      openScriptWindow();
+    });
+    $("script-window-text").addEventListener("input", function () {
+      onScriptInput("script-window");
+    });
+    $("script-window-text").addEventListener("scroll", syncScriptScroll);
+    $("script-window").addEventListener("keydown", scriptWindowKey);
+    $("script-window-help-toggle").addEventListener("click", function () {
+      setScriptHelp($("script-window-help").hidden);
+    });
+    $("script-window-close").addEventListener("click", function () {
+      closeScriptWindow(true);
+    });
+    $("script-window-done").addEventListener("click", function () {
+      closeScriptWindow(true);
+    });
+    $("script-window").addEventListener("pointerdown", function (event) {
+      if (event.target === $("script-window")) closeScriptWindow(true);
+    });
+    var scriptWindowPhases = document.querySelectorAll("[data-script-window-phase]");
+    for (var index = 0; index < scriptWindowPhases.length; index++) {
+      scriptWindowPhases[index].addEventListener("click", function () {
+        switchScriptPhase(this.dataset.scriptWindowPhase);
+      });
+    }
+
+    $("duplicate-request").addEventListener("click", duplicateCurrentRequest);
+    $("collections").addEventListener("contextmenu", function (event) {
+      var row = event.target.closest(".tree-row");
+      if (!row || !row.dataset.kind) {
+        hideTreeMenu(false);
+        return;
+      }
+      event.preventDefault();
+      openTreeMenu(event, row);
+    });
+    $("rail-split").addEventListener("pointerdown", startRailDrag);
+    $("rail-split").addEventListener("pointermove", moveRailDrag);
+    $("rail-split").addEventListener("pointerup", endRailDrag);
+    $("rail-split").addEventListener("pointercancel", endRailDrag);
+    $("rail-split").addEventListener("keydown", railKey);
+    $("rail-split").addEventListener("dblclick", function () {
+      applyRailWidth(RAIL_DEFAULT, true);
+    });
+    window.addEventListener("resize", function () {
+      if (railWidth) applyRailWidth(railWidth, false);
     });
 
     var radios = document.querySelectorAll('input[name="auth"]');
