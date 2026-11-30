@@ -712,6 +712,76 @@
   .hold-pick .select-wrap { width: 84px; }
   #ws-hold { height: var(--control-h); padding: 0 22px 0 8px; font-size: 11.5px; }
   .hint { margin: 8px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
+  /* A script editor is a textarea with the same words drawn underneath it: the
+     page's one tokenizer colours the backdrop, while the textarea keeps the
+     caret, selection and native scrolling. Both layers share every metric so
+     the two texts sit on the same pixels. */
+  .script-editor {
+    position: relative;
+    height: 168px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--code-surface);
+    overflow: hidden;
+  }
+  .script-editor:focus-within { border-color: var(--accent); }
+  .script-editor pre, .script-editor textarea {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 10px 12px;
+    font: 12px/1.65 var(--font-mono);
+    white-space: pre;
+    overflow: auto;
+    tab-size: 2;
+  }
+  .script-editor pre { pointer-events: none; color: var(--code-ink); }
+  .script-editor textarea {
+    border: 0;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--code-ink);
+    resize: none;
+  }
+  .script-editor textarea:focus { outline: none; }
+  .script-editor textarea::placeholder { color: var(--ink-soft); }
+  .script-editor textarea::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  /* A check stays on the line under the editor, not in a toast: the reader
+     edits until the sentence says the script compiles. */
+  .script-state { min-height: 17px; margin: 6px 0 0; color: var(--ink-soft); font-size: 11.5px; line-height: 1.5; }
+  .script-state.is-bad { color: var(--danger); }
+  /* The run report: one row per check, the failing sentence beside the name,
+     and the console lines under them. */
+  .script-report { display: grid; gap: 14px; align-content: start; }
+  .script-report section { display: grid; gap: 5px; }
+  .script-report h3 { margin: 0; color: var(--ink-soft); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+  .script-report .script-error {
+    margin: 0;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-tint);
+    color: var(--danger);
+    font: 11.5px/1.6 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .script-report .test { display: flex; gap: 8px; align-items: baseline; font-size: 12px; line-height: 1.55; }
+  .script-report .test-mark { flex: none; width: 11px; color: var(--ink-soft); font: 600 11.5px/1.4 var(--font-mono); text-align: center; }
+  .script-report .test.pass .test-mark { color: var(--success); }
+  .script-report .test.fail .test-mark { color: var(--danger); }
+  .script-report .test-detail { color: var(--ink-soft); font: 11.5px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+  .script-report .logs {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--code-surface);
+    color: var(--code-ink);
+    font: 11.5px/1.6 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .auth-row { display: flex; gap: 16px; margin-bottom: 12px; }
   .auth-row label { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
   .auth-row input[type="radio"] { margin: 0; accent-color: var(--accent); }
@@ -1460,6 +1530,7 @@
       <button class="tab is-active" data-tab="params" role="tab" aria-selected="true">参数 <span class="count" id="count-params">0</span></button>
       <button class="tab" data-tab="headers" role="tab" aria-selected="false">请求头 <span class="count" id="count-headers">0</span></button>
       <button class="tab" data-tab="body" role="tab" aria-selected="false">请求体</button>
+      <button class="tab" data-tab="script" role="tab" aria-selected="false">脚本 <span class="count" id="count-script">0</span></button>
       <button class="tab" data-tab="messages" role="tab" aria-selected="false" hidden>消息</button>
       <button class="tab" data-tab="auth" role="tab" aria-selected="false">认证</button>
     </div>
@@ -1486,6 +1557,22 @@
         <div id="body-fields" class="kv" hidden></div>
         <textarea id="body-text" spellcheck="false" placeholder='{"name": "MyPaste"}' aria-label="请求体"></textarea>
         <p class="hint" id="body-hint">请求体支持 {{变量}}。没有手写 Content-Type 时，会用选中的类型补一个。</p>
+      </div>
+      <div class="pane" id="pane-script" hidden>
+        <div class="body-head">
+          <div class="tabs code-tabs body-modes" id="script-phases" role="tablist" aria-label="脚本阶段">
+            <button class="tab is-active" data-script-phase="pre" role="tab" aria-selected="true" type="button">前置</button>
+            <button class="tab" data-script-phase="post" role="tab" aria-selected="false" type="button">后置</button>
+          </div>
+          <span class="spacer"></span>
+          <span id="script-meta">0 B / 16 KiB</span>
+        </div>
+        <div class="script-editor" id="script-editor">
+          <pre class="script-hl" id="script-hl" aria-hidden="true"></pre>
+          <textarea id="script-text" spellcheck="false" autocomplete="off" aria-label="脚本" placeholder="pm.environment.set(&quot;stamp&quot;, String(Date.now()));"></textarea>
+        </div>
+        <p class="script-state" id="script-state"></p>
+        <p class="hint">前置在发出前运行，可以改写方法、地址、参数、请求头与正文；后置在响应到达后运行，读取 pm.response 并把结果写回环境。语法在输入时检查，发送前运行；单次运行上限 3 秒。脚本没有文件、进程或网络能力。</p>
       </div>
       <div class="pane" id="pane-messages" hidden>
         <div class="body-head">
@@ -1537,6 +1624,7 @@
           <button class="tab is-active" data-rtab="body" role="tab" aria-selected="true">响应体</button>
           <button class="tab" data-rtab="preview" role="tab" aria-selected="false">预览</button>
           <button class="tab" data-rtab="headers" role="tab" aria-selected="false">响应头 <span class="count" id="count-resheaders">0</span></button>
+          <button class="tab" data-rtab="script" role="tab" aria-selected="false" hidden>脚本 <span class="count" id="count-script-tests">0</span></button>
         </div>
         <span class="response-actions">
           <button class="quiet danger-link" id="example-delete" type="button" hidden>删除示例</button>
@@ -1550,6 +1638,7 @@
         <div class="preview" id="response-preview" hidden></div>
         <div class="frames" id="response-frames" hidden></div>
         <div class="header-table" id="response-headers" hidden></div>
+        <div class="script-report" id="response-script" hidden></div>
         <div class="failure" id="response-failure" hidden>
           <div class="failure-head">
             <span class="failure-code" id="failure-code"></span>
@@ -1792,6 +1881,9 @@
   var MAX_WS_MESSAGES = 50;
   var MAX_WS_MESSAGE_BYTES = 64 * 1024;
   var HOLD_CHOICES = [1000, 3000, 10000];
+  // One script is at most this many bytes; the runtime refuses the same size,
+  // so a saved program is always one that can run.
+  var MAX_SCRIPT_BYTES = 16 * 1024;
 
   var state = blankState();
   // The page opens blank and asks for the saved workspace; the runtime is a
@@ -1840,11 +1932,14 @@
   // The editor's own place — the tab on screen and the search in the rail —
   // rides the saved document so a second view (⌘D) opens where this one was.
   var activeTab = "params";
+  // The response pane's own tab; a script report only stays on screen while
+  // it is the one chosen, so a later failure can put the body back.
+  var activeResponseTab = "body";
   // A request that already lives in a collection writes itself back this long
   // after the last keystroke.
   var autoSaveTimer = 0;
 
-  var EDITOR_TABS = ["params", "headers", "body", "messages", "auth"];
+  var EDITOR_TABS = ["params", "headers", "body", "script", "messages", "auth"];
   var MAIN_DIALOGS = ["dialog-save", "dialog-env", "dialog-import", "dialog-move", "dialog-keys"];
   var SIDE_DIALOGS = ["dialog-prompt", "dialog-confirm"];
 
@@ -1938,6 +2033,8 @@
       body: "",
       bodyFields: [],
       contentType: "application/json",
+      preScript: "",
+      postScript: "",
       messages: "",
       holdMs: 3000,
       auth: { type: "none", token: "", user: "", pass: "" },
@@ -2049,6 +2146,8 @@
     request.body = typeof raw.body === "string" ? raw.body : "";
     request.bodyFields = normalizeRows(raw.bodyFields);
     request.contentType = text(raw.contentType) || "application/json";
+    request.preScript = scriptSource(raw.preScript);
+    request.postScript = scriptSource(raw.postScript);
     request.messages = typeof raw.messages === "string" ? raw.messages : "";
     request.holdMs = HOLD_CHOICES.indexOf(Number(raw.holdMs)) >= 0
       ? Number(raw.holdMs) : 3000;
@@ -2415,6 +2514,13 @@
     // A form body travels as rows, and the runtime answers the Content-Type
     // the boundary needs unless a header above already set one.
     if (composed.form) request.form = composed.form;
+    // Both programs travel with the request they belong to; the runtime runs
+    // the pre one before it validates anything, so its edits are what leaves.
+    var pre = scriptSource(current.preScript || "");
+    var post = scriptSource(current.postScript || "");
+    if (pre.trim() || post.trim()) {
+      request.script = { pre: pre, post: post, variables: environmentValues() };
+    }
     return { request: request };
   }
 
@@ -3434,6 +3540,152 @@
     return { text: cut.replace(/�+$/, ""), cut: true };
   }
 
+  // A script is user text with a byte cap the runtime enforces too; cutting on
+  // bytes keeps a Chinese comment from being split in half.
+  function scriptSource(value) {
+    return truncateBytes(value, MAX_SCRIPT_BYTES).text;
+  }
+
+  // --- scripts -----------------------------------------------------------
+
+  // The editor shows one phase at a time, and each phase is its own field, so
+  // switching between them never moves text from one program to the other.
+  var scriptPhase = "pre";
+  var scriptCheckTimer = 0;
+  var scriptCheckSerial = 0;
+
+  function scriptField(phase) {
+    return phase === "post" ? "postScript" : "preScript";
+  }
+
+  function scriptValue() {
+    return current[scriptField(scriptPhase)] || "";
+  }
+
+  function scriptLabel(phase) {
+    return phase === "post" ? "后置脚本" : "前置脚本";
+  }
+
+  function scriptCount() {
+    return (current.preScript ? 1 : 0) + (current.postScript ? 1 : 0);
+  }
+
+  function paintScript() {
+    var cut = truncateBytes(scriptValue(), MAX_SCRIPT_BYTES);
+    var node = $("script-text");
+    if (node.value !== cut.text) node.value = cut.text;
+    $("script-hl").innerHTML = highlightCode(cut.text, "javascript");
+    $("script-meta").textContent = formatBytes(byteLength(cut.text)) + " / 16 KiB" +
+      (cut.cut ? " · 超过上限" : "");
+    $("count-script").textContent = String(scriptCount());
+    var phases = document.querySelectorAll("[data-script-phase]");
+    for (var index = 0; index < phases.length; index++) {
+      var active = phases[index].dataset.scriptPhase === scriptPhase;
+      phases[index].classList.toggle("is-active", active);
+      phases[index].setAttribute("aria-selected", active ? "true" : "false");
+    }
+  }
+
+  function paintScriptState(message, bad) {
+    var node = $("script-state");
+    node.textContent = message;
+    node.classList.toggle("is-bad", !!bad);
+  }
+
+  function syncScriptScroll() {
+    $("script-hl").scrollTop = $("script-text").scrollTop;
+    $("script-hl").scrollLeft = $("script-text").scrollLeft;
+  }
+
+  function onScriptInput() {
+    var cut = truncateBytes($("script-text").value, MAX_SCRIPT_BYTES);
+    if (cut.cut) $("script-text").value = cut.text;
+    current[scriptField(scriptPhase)] = cut.text;
+    $("script-hl").innerHTML = highlightCode(cut.text, "javascript");
+    $("script-meta").textContent = formatBytes(byteLength(cut.text)) + " / 16 KiB" +
+      (cut.cut ? " · 超过上限" : "");
+    $("count-script").textContent = String(scriptCount());
+    syncScriptScroll();
+    updateSourceHint();
+    scheduleScriptCheck();
+  }
+
+  // The runtime compiles the script, so the line under the editor shows the
+  // same verdict a send would; the page never grows a second parser.
+  function scheduleScriptCheck() {
+    clearTimeout(scriptCheckTimer);
+    scriptCheckTimer = setTimeout(checkScriptNow, 450);
+  }
+
+  function checkScriptNow() {
+    clearTimeout(scriptCheckTimer);
+    scriptCheckTimer = 0;
+    var source = scriptValue();
+    var phase = scriptPhase;
+    var serial = ++scriptCheckSerial;
+    if (!source.trim()) { paintScriptState("", false); return; }
+    paintScriptState("检查中…", false);
+    invoke({ action: "check", phase: phase, source: source }).then(function (answer) {
+      if (serial !== scriptCheckSerial || phase !== scriptPhase) return;
+      if (answer && answer.ok === true) {
+        paintScriptState(scriptLabel(phase) + "语法正常", false);
+        return;
+      }
+      paintScriptState((answer && answer.error && answer.error.message) || "脚本无法编译", true);
+    }, function () {
+      if (serial === scriptCheckSerial && phase === scriptPhase) {
+        paintScriptState("", false);
+      }
+    });
+  }
+
+  function switchScriptPhase(phase) {
+    if (phase === scriptPhase) return;
+    scriptPhase = phase;
+    paintScript();
+    paintScriptState("", false);
+    if (scriptValue().trim()) checkScriptNow();
+  }
+
+  // pm.environment reads the active environment's rows; a row without a key is
+  // the blank one that trails the table and never travels.
+  function environmentValues() {
+    var env = activeEnvironment();
+    var vars = {};
+    if (!env) return vars;
+    env.vars.forEach(function (row) {
+      var key = row.key.trim();
+      if (key) vars[key] = row.value;
+    });
+    return vars;
+  }
+
+  // A post script's writes land in the environment the request was sent with,
+  // and only while that environment is still the one on screen. The runtime
+  // hands back the whole environment, so an unset takes its row away too.
+  function applyScriptVariables(vars, sentWith) {
+    if (!vars || !state.activeEnvironment || state.activeEnvironment !== sentWith) return;
+    var env = activeEnvironment();
+    if (!env) return;
+    var seen = {};
+    var rows = [];
+    env.vars.forEach(function (row) {
+      var key = row.key.trim();
+      if (!key) { rows.push(row); return; }
+      if (!Object.prototype.hasOwnProperty.call(vars, key)) return;
+      seen[key] = true;
+      row.value = vars[key];
+      rows.push(row);
+    });
+    Object.keys(vars).forEach(function (key) {
+      if (seen[key]) return;
+      rows.push({ key: key, value: vars[key] });
+    });
+    env.vars = rows.slice(0, 200);
+    updateResolved();
+    scheduleSave();
+  }
+
   function snapshotRequest() {
     return {
       name: current.name || "",
@@ -3444,6 +3696,8 @@
       body: current.body,
       bodyFields: clone(current.bodyFields),
       contentType: current.contentType,
+      preScript: current.preScript,
+      postScript: current.postScript,
       messages: current.messages,
       holdMs: current.holdMs,
       auth: clone(current.auth || { type: "none", token: "", user: "", pass: "" })
@@ -3480,6 +3734,11 @@
         showFailure(failure);
         addHistory(snapshot, environment, 0, false, 0);
         return;
+      }
+      // A post script's writes are part of the answer: land them before the
+      // response paints, so the environment shows what the script left.
+      if (answer.response && answer.response.script) {
+        applyScriptVariables(answer.response.script.variables, environment);
       }
       showResponse(answer.response);
       addHistory(snapshot, environment, answer.response.status,
@@ -3564,6 +3823,7 @@
     $("save-example").hidden = true;
     $("response-frames").textContent = "";
     resetFailure();
+    clearScriptReport();
     renderPreview(null);
     $("response-note").hidden = false;
     $("response-note").textContent = current.method === "WS"
@@ -3586,11 +3846,100 @@
     $("count-resheaders").textContent = "0";
     $("response-frames").textContent = "";
     resetFailure();
+    clearScriptReport();
     renderPreview(null);
     noteVisible = true;
     $("response-note").hidden = false;
     $("response-note").textContent = note || "正在等待响应…";
     renderExamplePicker();
+  }
+
+  // --- script report -----------------------------------------------------
+
+  // The response side of the scripts: what each program checked, what it
+  // logged and whether it failed. A failing check is a result, so its tab
+  // opens itself; the count beside the tab keeps it visible afterwards.
+  function clearScriptReport() {
+    var tab = document.querySelector('[data-rtab="script"]');
+    tab.hidden = true;
+    $("count-script-tests").textContent = "";
+    var box = $("response-script");
+    box.textContent = "";
+    box.hidden = true;
+    if (activeResponseTab === "script") switchResponseTab("body");
+  }
+
+  function renderScriptReport(script) {
+    var box = $("response-script");
+    box.textContent = "";
+    var failures = 0;
+    if (script) {
+      [
+        { run: script.pre, label: "前置脚本" },
+        { run: script.post, label: "后置脚本" }
+      ].forEach(function (item) {
+        var run = item.run;
+        if (!run) return;
+        var section = document.createElement("section");
+        var head = document.createElement("h3");
+        head.textContent = item.label + (run.changed ? " · 已改写请求" : "");
+        section.appendChild(head);
+        if (run.error) {
+          failures++;
+          var error = document.createElement("p");
+          error.className = "script-error";
+          error.textContent = run.error;
+          section.appendChild(error);
+        }
+        (run.tests || []).forEach(function (test) {
+          var row = document.createElement("div");
+          row.className = "test " + (test.passed ? "pass" : "fail");
+          var mark = document.createElement("span");
+          mark.className = "test-mark";
+          mark.textContent = test.passed ? "✓" : "✕";
+          var name = document.createElement("span");
+          name.textContent = test.name || "未命名检查";
+          row.appendChild(mark);
+          row.appendChild(name);
+          if (!test.passed) {
+            failures++;
+            if (test.message) {
+              var detail = document.createElement("span");
+              detail.className = "test-detail";
+              detail.textContent = test.message;
+              row.appendChild(detail);
+            }
+          }
+          section.appendChild(row);
+        });
+        if (run.logs && run.logs.length) {
+          var logs = document.createElement("pre");
+          logs.className = "logs";
+          logs.textContent = run.logs.join("\n");
+          section.appendChild(logs);
+        }
+        box.appendChild(section);
+      });
+      var keys = script.variables ? Object.keys(script.variables) : [];
+      if (keys.length) {
+        var note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = "环境变量：" + keys.slice(0, 8).join("、") +
+          (keys.length > 8 ? " 等 " + keys.length + " 项" : "");
+        box.appendChild(note);
+      }
+    }
+    var tab = document.querySelector('[data-rtab="script"]');
+    var shown = box.childElementCount > 0;
+    tab.hidden = !shown;
+    $("count-script-tests").textContent = failures ? String(failures) : "";
+    if (!shown) {
+      box.hidden = true;
+      if (activeResponseTab === "script") switchResponseTab("body");
+      return;
+    }
+    if (failures) switchResponseTab("script");
+    else box.hidden = activeResponseTab !== "script";
   }
 
   function showResponse(resp) {
@@ -3643,6 +3992,8 @@
     $("copy-response").hidden = !responseText;
     renderPreview(resp);
     switchResponseTab("body");
+    // After the body is chosen, so a failing check can put its own report up.
+    renderScriptReport(resp.script);
   }
 
   // A session is a whole conversation, not an answer: the transcript is the
@@ -4324,6 +4675,40 @@
     return result;
   }
 
+  // Postman keeps a request's programs in item.event under the two listen
+  // values; exec is the script's own lines. A folder's events are not
+  // inherited here, so only the request's own are carried.
+  function postmanScripts(events, notes) {
+    var scripts = { pre: "", post: "" };
+    if (!Array.isArray(events)) return scripts;
+    events.forEach(function (event) {
+      if (!event || typeof event !== "object" || !event.script) return;
+      var listen = String(event.listen || "").toLowerCase();
+      var exec = event.script.exec;
+      if (!Array.isArray(exec)) {
+        if (event.script.src) {
+          note(notes, "有一段引用了外部文件的脚本，本扩展只导入写在请求里的脚本。");
+        }
+        return;
+      }
+      var source = exec.map(function (line) {
+        return typeof line === "string" ? line : "";
+      }).join("\n");
+      if (!source.trim()) return;
+      if (listen === "prerequest") {
+        scripts.pre = scripts.pre ? scripts.pre + "\n\n" + source : source;
+      } else if (listen === "test") {
+        scripts.post = scripts.post ? scripts.post + "\n\n" + source : source;
+      } else if (listen) {
+        note(notes, "有一段 " + listen + " 脚本不属于前置或后置，没有导入。");
+      }
+    });
+    if (scripts.pre.length > MAX_SCRIPT_BYTES || scripts.post.length > MAX_SCRIPT_BYTES) {
+      note(notes, "导入的脚本超过 16 KiB，超出部分已截断。");
+    }
+    return scripts;
+  }
+
   function toPostmanRequest(item, folderId, inheritedAuth, notes) {
     var raw = item.request;
     if (typeof raw === "string") raw = { method: "GET", url: raw };
@@ -4359,6 +4744,7 @@
     if (auth.header) {
       headers.push({ key: auth.header.key, value: auth.header.value, enabled: true });
     }
+    var scripts = postmanScripts(item.event, notes);
     return normalizeRequest({
       name: text(item.name).trim().slice(0, 80) || url.url || "未命名请求",
       folderId: folderId,
@@ -4369,6 +4755,8 @@
       body: body.text,
       bodyFields: body.fields,
       contentType: body.contentType,
+      preScript: scripts.pre,
+      postScript: scripts.post,
       auth: auth.auth
     });
   }
@@ -6354,6 +6742,8 @@
     // every save of a form request look unsaved.
     target.bodyFields = clone(origin.bodyFields || []);
     target.contentType = origin.contentType;
+    target.preScript = origin.preScript || "";
+    target.postScript = origin.postScript || "";
     target.messages = origin.messages;
     target.holdMs = origin.holdMs;
     target.auth = clone(origin.auth);
@@ -6473,6 +6863,8 @@
       body: current.body,
       bodyFields: clone(current.bodyFields),
       contentType: current.contentType,
+      preScript: current.preScript,
+      postScript: current.postScript,
       messages: current.messages,
       holdMs: current.holdMs,
       auth: clone(current.auth),
@@ -6524,6 +6916,8 @@
       body: request.body,
       bodyFields: request.bodyFields,
       contentType: request.contentType,
+      preScript: request.preScript,
+      postScript: request.postScript,
       messages: request.messages,
       holdMs: request.holdMs,
       auth: request.auth
@@ -6643,6 +7037,7 @@
     paintAuth();
     renderKV();
     paintBody();
+    paintScript();
     updateCounts();
     updateMessagesMeta();
     updateResolved();
@@ -6672,10 +7067,13 @@
     // never show together, so the strip keeps one position for whichever
     // shape the request has.
     document.querySelector('[data-tab="body"]').hidden = websocket;
+    // Scripts belong to the HTTP exchange; a session carries messages instead.
+    document.querySelector('[data-tab="script"]').hidden = websocket;
     document.querySelector('[data-tab="messages"]').hidden = !websocket;
     var active = document.querySelector("[data-tab].is-active");
     if (active) {
       if (websocket && active.dataset.tab === "body") switchTab("messages");
+      if (websocket && active.dataset.tab === "script") switchTab("messages");
       if (!websocket && active.dataset.tab === "messages") switchTab("body");
     }
   }
@@ -7399,6 +7797,9 @@
 
   function switchTab(name) {
     activeTab = name;
+    // Entering the script tab paints the phase on screen and asks the runtime
+    // for a fresh verdict; the line under the editor is only true if it does.
+    var enteringScript = name === "script" && $("pane-script").hidden;
     var tabs = document.querySelectorAll('[data-tab]');
     for (var index = 0; index < tabs.length; index++) {
       var active = tabs[index].dataset.tab === name;
@@ -7408,9 +7809,14 @@
     EDITOR_TABS.forEach(function (pane) {
       $("pane-" + pane).hidden = pane !== name;
     });
+    if (enteringScript) {
+      paintScript();
+      if (scriptValue().trim()) checkScriptNow();
+    }
   }
 
   function switchResponseTab(name) {
+    activeResponseTab = name;
     var tabs = document.querySelectorAll('[data-rtab]');
     for (var index = 0; index < tabs.length; index++) {
       var active = tabs[index].dataset.rtab === name;
@@ -7429,6 +7835,8 @@
     $("response-preview").hidden = name !== "preview";
     $("response-headers").hidden = name !== "headers" ||
       $("response-headers").childElementCount === 0;
+    $("response-script").hidden = name !== "script" ||
+      $("response-script").childElementCount === 0;
   }
 
   function switchRail(name) {
@@ -7654,6 +8062,26 @@
       current.body = this.value;
       updateCounts();
       updateSourceHint();
+    });
+
+    var scriptPhases = document.querySelectorAll("[data-script-phase]");
+    for (var index = 0; index < scriptPhases.length; index++) {
+      scriptPhases[index].addEventListener("click", function () {
+        switchScriptPhase(this.dataset.scriptPhase);
+      });
+    }
+    $("script-text").addEventListener("input", onScriptInput);
+    $("script-text").addEventListener("scroll", syncScriptScroll);
+    // Tab indents by two spaces instead of leaving the editor, the one key a
+    // script writer presses without thinking.
+    $("script-text").addEventListener("keydown", function (event) {
+      if (event.key !== "Tab" || event.metaKey || event.ctrlKey || event.altKey) return;
+      event.preventDefault();
+      var node = event.target;
+      var start = node.selectionStart;
+      node.value = node.value.slice(0, start) + "  " + node.value.slice(node.selectionEnd);
+      node.selectionStart = node.selectionEnd = start + 2;
+      onScriptInput();
     });
 
     var radios = document.querySelectorAll('input[name="auth"]');

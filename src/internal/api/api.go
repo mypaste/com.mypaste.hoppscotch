@@ -83,14 +83,17 @@ type Form struct {
 	Fields      []Field `json:"fields"`
 }
 
-// Request is the page's JSON request body.
+// Request is the page's JSON request body. Script carries the request's own
+// pre-request and post-response programs; the pre program may edit the fields
+// above before they are validated.
 type Request struct {
-	Method    string   `json:"method"`
-	URL       string   `json:"url"`
-	Headers   []Header `json:"headers,omitempty"`
-	Body      string   `json:"body,omitempty"`
-	Form      *Form    `json:"form,omitempty"`
-	TimeoutMs int      `json:"timeoutMs,omitempty"`
+	Method    string      `json:"method"`
+	URL       string      `json:"url"`
+	Headers   []Header    `json:"headers,omitempty"`
+	Body      string      `json:"body,omitempty"`
+	Form      *Form       `json:"form,omitempty"`
+	Script    *ScriptSpec `json:"script,omitempty"`
+	TimeoutMs int         `json:"timeoutMs,omitempty"`
 }
 
 // Response is what the page renders: status, timing, headers and body text.
@@ -111,6 +114,9 @@ type Response struct {
 	Truncated   bool   `json:"truncated"`
 	ContentType string `json:"contentType"`
 	Binary      bool   `json:"binary"`
+	// Script is the outcome of this request's own programs: what they logged,
+	// which checks passed and the environment they left behind.
+	Script *ScriptResult `json:"script,omitempty"`
 }
 
 // Error carries the code the page shows next to the sentence.
@@ -127,6 +133,19 @@ func failf(code, format string, args ...any) error {
 
 // Do performs one request and reads at most MaxResponseBytes of its body.
 func Do(ctx context.Context, req Request) (*Response, error) {
+	// The pre-request script runs first and edits the request itself, so every
+	// check below validates what actually leaves, not what the page typed.
+	var scripts *scriptSession
+	if req.Script != nil {
+		var err error
+		scripts, err = newScriptSession(req.Script)
+		if err != nil {
+			return nil, err
+		}
+		if err := scripts.runPre(&req); err != nil {
+			return nil, err
+		}
+	}
 	method, err := methodOf(req.Method)
 	if err != nil {
 		return nil, err
@@ -230,7 +249,7 @@ func Do(ctx context.Context, req Request) (*Response, error) {
 	if resp.ContentLength > size {
 		size = resp.ContentLength
 	}
-	return &Response{
+	answer := &Response{
 		Status:      resp.StatusCode,
 		StatusText:  statusText(resp),
 		Protocol:    resp.Proto,
@@ -244,7 +263,11 @@ func Do(ctx context.Context, req Request) (*Response, error) {
 		Truncated:   truncated,
 		ContentType: contentType,
 		Binary:      binary,
-	}, nil
+	}
+	if scripts != nil {
+		answer.Script = scripts.finish(answer)
+	}
+	return answer, nil
 }
 
 // methodOf accepts an HTTP token so a local API's custom verb still works,

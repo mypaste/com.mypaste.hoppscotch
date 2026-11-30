@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the extension version written into the package manifest.
-const Version = "1.2.1"
+const Version = "1.3.0"
 
 const (
 	commandCall = "hoppscotch.call"
@@ -63,6 +63,8 @@ type call struct {
 	Request *api.Request    `json:"request,omitempty"`
 	Session *ws.Request     `json:"session,omitempty"`
 	State   json.RawMessage `json:"state,omitempty"`
+	Source  string          `json:"source,omitempty"`
+	Phase   string          `json:"phase,omitempty"`
 }
 
 // answer is the JSON the page reads back from the command's output.
@@ -133,6 +135,12 @@ func run(ctx context.Context, client *hook.Client, requested invocation) (string
 			return encode(answer{OK: false, Error: failureOf(err)})
 		}
 		return encode(answer{OK: true, Session: session})
+	case "check":
+		// Compiling is enough for the page's live syntax line; nothing runs.
+		if err := api.CheckScript(asked.Source, asked.Phase); err != nil {
+			return encode(answer{OK: false, Error: failureOf(err)})
+		}
+		return encode(answer{OK: true})
 	case "load":
 		data, found, err := client.Read(ctx, storageKey)
 		if err != nil {
