@@ -1613,13 +1613,13 @@
           <button class="quiet" id="rail-pick-move" type="button" title="把选中的请求、文件夹或集合移到另一个集合">移动…</button>
           <button class="quiet" id="rail-pick-clear" type="button">取消</button>
         </div>
-        <form class="inline-form" id="collection-form" hidden>
+        <div class="inline-form" id="collection-form" hidden>
           <input type="text" id="collection-name" placeholder="集合名称" aria-label="集合名称" maxlength="60">
-          <button class="ghost" type="submit">保存</button>
+          <button class="ghost" id="collection-save" type="button">保存</button>
           <button class="icon-button" id="collection-cancel" type="button" title="取消" aria-label="取消">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           </button>
-        </form>
+        </div>
         <div class="tree" id="collections"></div>
         <div class="empty" id="collections-empty">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6A1.6 1.6 0 013.6 3h2.2l1.4 1.6h5.2A1.6 1.6 0 0114 6.2v5.2A1.6 1.6 0 0112.4 13H3.6A1.6 1.6 0 012 11.4V4.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
@@ -8853,8 +8853,10 @@
       $("collection-name").focus();
     });
     $("collection-cancel").addEventListener("click", closeCollectionForm);
-    $("collection-form").addEventListener("submit", function (event) {
-      event.preventDefault();
+    // The page runs sandboxed without `allow-forms` (PLUGINS.md §5), so a
+    // form's submit event never arrives. Saving is the button's click, and
+    // Enter in the name field asks for the same thing.
+    function saveCollection() {
       var name = $("collection-name").value.trim();
       if (!name) {
         $("collection-name").focus();
@@ -8862,6 +8864,12 @@
       }
       newCollection(name);
       closeCollectionForm();
+    }
+    $("collection-save").addEventListener("click", saveCollection);
+    $("collection-name").addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      saveCollection();
     });
 
     $("history-clear").addEventListener("click", function () {
