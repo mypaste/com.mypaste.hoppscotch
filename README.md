@@ -47,6 +47,12 @@ cd src && CGO_ENABLED=0 go build -trimpath ./cmd/mypaste-hoppscotch
 
 The released archive carries one binary per platform under `bin/<goos>/<goarch>/` (darwin arm64 and amd64) plus the manifest and the page.
 
+## 致谢
+
+工作区的信息组织与命名向 Hoppscotch 致敬（MIT）：https://github.com/hoppscotch/hoppscotch ，不含其代码或素材。脚本沙箱使用 goja（MIT）：https://github.com/dop251/goja 。导入 cURL 命令的语法与 curl 保持一致：https://curl.se 。
+
+窗口、主题与剪贴板由 MyPaste 宿主提供：https://github.com/mypaste 。
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
